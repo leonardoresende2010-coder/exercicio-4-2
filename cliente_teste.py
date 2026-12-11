@@ -1,0 +1,27 @@
+# cliente_teste.py
+import asyncio
+import json
+from typing import Any
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+
+def _extrair_payload(resultado: Any) -> Any:
+    for item in getattr(resultado, "content", []):
+        texto = getattr(item, "text", None)
+        if texto is not None:
+            return json.loads(texto)
+    return None
+
+async def main() -> dict:
+    params = StdioServerParameters(command="python", args=["servidor_mcp.py"])
+    async with stdio_client(params) as (read, write):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            tools = await session.list_tools()
+            nomes = [t.name for t in tools.tools]
+            criar = await session.call_tool("criar_tarefa", {"titulo": "tarefa via mcp"})
+            listar = await session.call_tool("listar_tarefas", {})
+            return {"tools": nomes, "criar_resultado": _extrair_payload(criar), "listar_resultado": _extrair_payload(listar)}
+
+if __name__ == "__main__":
+    print(json.dumps(asyncio.run(main())))
